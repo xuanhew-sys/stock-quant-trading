@@ -57,3 +57,14 @@ stage2:
     segment_len: 20           # 价格片段插值到固定长度
     metric: euclidean         # 相似度度量（第三阶段据此生成相似度特征）
     random_state: 42
+
+# 第三阶段 · 建模：特征、时间切分、类别权重、Optuna 调参（参数已于 2026-12-15 确认）
+stage3:
+  split: [0.7, 0.15, 0.15]   # 训练/验证/测试，按日期先后切分（切分点按日期确定）
+  sim_window: 20             # 相似度特征窗口（有效交易日，与 segment_len 对齐）
+  class_weight: balanced     # 类别不平衡处理（映射为 sample_weight）
+  optuna:
+    n_trials: 50             # Optuna 搜索次数
+    seed: 42
+  model_file: lgb_model.txt        # 训练后保存的 LightGBM 模型
+  report_file: model_report.json   # 评估报告（特征列/标签映射/指标/基线对比）

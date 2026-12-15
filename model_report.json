@@ -1,0 +1,123 @@
+{
+  "feature_cols": [
+    "sim_0",
+    "sim_1",
+    "sim_2",
+    "sim_3",
+    "sim_4",
+    "sim_5",
+    "sim_6",
+    "open",
+    "high",
+    "low",
+    "close",
+    "raw_close",
+    "adj_factor",
+    "vol",
+    "amount",
+    "ret_1d",
+    "ret_5d",
+    "ret_20d",
+    "volatility_20d",
+    "turnover_rate",
+    "amount_pct",
+    "volume_ratio",
+    "roe",
+    "revenue_yoy",
+    "profit_yoy",
+    "debt_ratio",
+    "gross_margin",
+    "eps"
+  ],
+  "label_map": {
+    "-1": 0,
+    "0": 1,
+    "1": 2
+  },
+  "n_clusters": 7,
+  "split": {
+    "ratio": [
+      0.7,
+      0.15,
+      0.15
+    ],
+    "train_end": "2023-08-21",
+    "valid_end": "2024-10-28"
+  },
+  "n_samples": {
+    "train": 39748,
+    "valid": 8520,
+    "test": 8508
+  },
+  "baseline": {
+    "majority_class": 1,
+    "accuracy": 0.5936765397273155,
+    "macro_f1": 0.24834673156820808
+  },
+  "best_params": {
+    "n_estimators": 636,
+    "learning_rate": 0.050269647043303216,
+    "num_leaves": 180,
+    "min_child_samples": 12,
+    "subsample": 0.8109908328640231,
+    "colsample_bytree": 0.9108830504804423,
+    "reg_lambda": 0.0037135528586010784
+  },
+  "best_valid_macro_f1": 0.40062701088693714,
+  "test_metrics": {
+    "accuracy": 0.4455806299952985,
+    "macro_f1": 0.3729503811713883,
+    "confusion_matrix": [
+      [
+        926,
+        436,
+        210
+      ],
+      [
+        1949,
+        2608,
+        494
+      ],
+      [
+        1041,
+        587,
+        257
+      ]
+    ],
+    "classification_report": {
+      "跌": {
+        "precision": 0.23646578140960164,
+        "recall": 0.589058524173028,
+        "f1-score": 0.33746355685131196,
+        "support": 1572.0
+      },
+      "震荡": {
+        "precision": 0.7182594326631782,
+        "recall": 0.516333399326866,
+        "f1-score": 0.6007832296705828,
+        "support": 5051.0
+      },
+      "涨": {
+        "precision": 0.26742976066597296,
+        "recall": 0.1363395225464191,
+        "f1-score": 0.18060435699226984,
+        "support": 1885.0
+      },
+      "accuracy": 0.4455806299952985,
+      "macro avg": {
+        "precision": 0.40738499157958424,
+        "recall": 0.4139104820154376,
+        "f1-score": 0.3729503811713883,
+        "support": 8508.0
+      },
+      "weighted avg": {
+        "precision": 0.5293556301848807,
+        "recall": 0.4455806299952985,
+        "f1-score": 0.4590371435551017,
+        "support": 8508.0
+      }
+    }
+  },
+  "passed": true,
+  "note": "本结果为课程实验中间结果，不构成投资建议。"
+}
