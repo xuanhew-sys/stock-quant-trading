@@ -1,0 +1,68 @@
+# 多源股票数据采集、预处理与简易量化交易系统
+
+数据采集课程设计（一人一组）。一条单向流水线把「采集 → 预处理 → 建模」串起来，用自采的 K 线、财务、人气数据，训练 LightGBM 三分类模型，判断一只股票随后 5 个交易日大致「涨 / 震荡 / 跌」。
+
+> 本结果仅用于课程学习实验，**不构成任何投资建议**。
+
+## 环境要求
+
+- Python 3.12（实测 3.12.10）
+- 依赖安装：`pip install -r requirements.txt`
+- 说明：`fetch_adj_factor.py` 与 `build_sentiment.py` 依赖本地通达信前复权日线目录 `day/`（体积约 624MB，已 gitignore、不入库），复权因子与人气代理指标据此自算；换机器需先准备该目录。
+
+## 执行顺序
+
+### 第一阶段 · 采集
+```bash
+python select_pool.py        # 从沪深300成分股分层抽样 30 只 -> stock_pool.csv
+python fetch_adj_factor.py   # 日线行情 + 复权因子 -> kline.csv
+python fetch_finance.py      # 季报/年报财务指标 -> finance.csv
+python build_sentiment.py    # 人气代理指标（换手率/成交额分位/量比）-> sentiment.csv
+```
+
+### 第二阶段 · 预处理
+```bash
+python build_wide.py         # 三源对齐、去未来函数、区间标注 -> wide.csv
+python build_patterns.py     # ZigZag 切段 + KMeans 聚类 -> patterns.json
+```
+
+### 第三阶段 · 建模
+```bash
+python train_model.py        # 特征构造 + 时间切分 + Optuna 调优 + 基线对比 -> lgb_model.txt / model_report.json
+python predict.py --code 601088 --date 2025-12-31   # 单股三类概率
+```
+
+## 文件说明
+
+| 文件 | 用途 |
+|------|------|
+| `config.yaml` | 全部参数（路径 / 缓存 / 输出 / 采集接口 / stage2 预处理 / stage3 建模） |
+| `select_pool.py` | 股票池分层抽样 |
+| `fetch_adj_factor.py` | K 线 + 复权因子采集（新浪 + 本地通达信） |
+| `fetch_finance.py` | 财务指标采集（东方财富） |
+| `build_sentiment.py` | 人气代理指标构建 |
+| `build_wide.py` | 三源对齐生成宽表 + 未来 5 日收益标签 |
+| `build_patterns.py` | ZigZag 切段 + KMeans 生成模式识别库 |
+| `train_model.py` | 特征工程 + LightGBM 训练 + Optuna 调优 + 基线/评估 |
+| `predict.py` | 单股预测（输入代码 + 日期 → 三类概率） |
+| `kline.csv` / `finance.csv` / `sentiment.csv` | 三张原始表（阶段一） |
+| `wide.csv` | 宽表（阶段二，主键 code+trade_date） |
+| `patterns.json` | 模式识别库（阶段二） |
+| `lgb_model.txt` / `model_report.json` | 训练产物：模型文件 / 评估报告（阶段三） |
+| `项目书.md` / `任务书.docx` | 项目规范与课程设计任务书 |
+| `汇总差异.md` | 阶段一与实验规格的差异说明 |
+
+> 说明：任务书附录 A 目录模板为「参考、不强制」。本仓库采用扁平结构，脚本名与模板对应关系为 `fetch_kline.py→fetch_adj_factor.py`、`build_panel.py+label_regions.py→build_wide.py`、`build_features.py+train_lgbm.py→train_model.py`。
+
+## 数据来源与合规
+
+- 行情：新浪财经 `stock_zh_a_hist_sina`（前复权价）；复权因子 = 前复权 ÷ 未复权自算。
+- 财务：东方财富业绩报表 `stock_yjbb_em` + 资产负债表 `stock_balance_sheet_by_report_em`。
+- 人气：代理指标（换手率 / 成交额分位 / 量比），由本地通达信日线派生（真实关注度历史难以稳定获取，报告已说明）。
+- 仅使用公开、允许访问的接口；请求带可识别 User-Agent；不高频冲击、不并发压测；数据仅用于课程学习，不转售、不再分发、不用于真实交易。
+
+## 关键结果
+
+- 有效样本 **56776** 条（30 股 × 2018-01-02 ~ 2025-12-31），特征 28 维（相似度 7 + 价格 12 + 人气 3 + 财务 6）。
+- 时间切分 70/15/15（按日期先后，不随机）；类别不平衡用 `class_weight=balanced`；Optuna 调优。
+- 测试集 **macro-F1 = 0.373**，高于「全预测震荡」基线 0.248，达标（准确率 0.446 仅作参考，因样本不平衡会误导）。

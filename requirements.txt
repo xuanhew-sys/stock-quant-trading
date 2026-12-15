@@ -1,0 +1,8 @@
+# 数据采集课程设计 · 依赖清单（实测环境 Python 3.12.10）
+akshare==1.20.78
+pandas==3.0.3
+numpy==2.4.4
+scikit-learn==1.9.0
+PyYAML==6.0.3
+lightgbm==4.7.0
+optuna==5.1.0
