@@ -249,4 +249,29 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    # 训练日志落盘 logs/train_lgbm.log（同时打印到控制台）
+    os.makedirs(os.path.join(ROOT, "logs"), exist_ok=True)
+    _log_f = open(os.path.join(ROOT, "logs", "train_lgbm.log"), "w", encoding="utf-8")
+
+    class _Tee:
+        def __init__(self, a, b):
+            self.a, self.b = a, b
+
+        def write(self, s):
+            self.a.write(s)
+            self.b.write(s)
+
+        def flush(self):
+            self.a.flush()
+            self.b.flush()
+
+    _orig_stdout = sys.stdout
+    sys.stdout = _Tee(_orig_stdout, _log_f)
+    try:
+        main()
+    finally:
+        _log_f.close()
+        sys.stdout = _orig_stdout
+    print("训练日志已保存: logs/train_lgbm.log")

@@ -1,4 +1,6 @@
 # 数据采集课程设计 · 依赖清单（实测环境 Python 3.12.10）
+# 以下均为本机实测可用的精确版本；若个别版本在目标机器不可用，
+# 可退化为同系列 >= 下限安装（如 pandas>=2.0 等），本项目未使用实验性 API。
 akshare==1.20.78
 pandas==3.0.3
 numpy==2.4.4
@@ -6,3 +8,6 @@ scikit-learn==1.9.0
 PyYAML==6.0.3
 lightgbm==4.7.0
 optuna==5.1.0
+matplotlib==3.10.8        # src/make_figures.py 出图
+openpyxl==3.1.5           # 读 .xlsx（select_pool/fetch_sentiment 的股本表）
+xlrd==2.0.2               # 读 .xls（沪深300成分股表）

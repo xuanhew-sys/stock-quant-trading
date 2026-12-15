@@ -45,7 +45,7 @@ def check_table(name, path, key, date_col=None, parse_dates=None):
 
 def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    out = ["# 数据校验结果（可核对）", f"# 生成时间戳略；数据根目录 {ROOT}", ""]
+    out = ["# 数据校验结果（可核对）", ""]
 
     # 三张原始表
     for name, path, key, dcol in [
