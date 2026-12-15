@@ -24,14 +24,14 @@ import os
 import pandas as pd
 import yaml
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(BASE_DIR, "config.yaml"), encoding="utf-8") as _f:
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, "config.yaml"), encoding="utf-8") as _f:
     CFG = yaml.safe_load(_f)
 
-DAY_DIR = os.path.join(BASE_DIR, CFG["paths"]["day_dir"])
-CAPITAL_XLSX = os.path.join(BASE_DIR, CFG["paths"]["capital"])
-OUT_CSV = os.path.join(BASE_DIR, CFG["output"]["sentiment"])
-PROGRESS_PATH = os.path.join(BASE_DIR, CFG["progress_dir"], "sentiment.json")
+DAY_DIR = os.path.join(ROOT, CFG["paths"]["day_dir"])
+CAPITAL_XLSX = os.path.join(ROOT, CFG["paths"]["capital"])
+OUT_CSV = os.path.join(ROOT, CFG["output"]["sentiment"])
+PROGRESS_PATH = os.path.join(ROOT, CFG["progress_dir"], "sentiment.json")
 
 
 def read_capital(xlsx_path):
@@ -74,7 +74,7 @@ def read_codes(path):
 
 def load_pool_codes():
     """读 config 指定的股票池，返回 6 位代码列表。"""
-    pool = pd.read_csv(os.path.join(BASE_DIR, CFG["paths"]["pool"]), dtype={"code": str})
+    pool = pd.read_csv(os.path.join(ROOT, CFG["paths"]["pool"]), dtype={"code": str})
     return pool["code"].str.zfill(6).tolist()
 
 

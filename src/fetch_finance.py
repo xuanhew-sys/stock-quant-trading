@@ -38,14 +38,14 @@ import akshare as ak
 import pandas as pd
 import yaml
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(BASE_DIR, "config.yaml"), encoding="utf-8") as _f:
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, "config.yaml"), encoding="utf-8") as _f:
     CFG = yaml.safe_load(_f)
 
-POOL_CSV = os.path.join(BASE_DIR, CFG["paths"]["pool"])
-OUT_CSV = os.path.join(BASE_DIR, CFG["output"]["finance"])
-CACHE_DIR = os.path.join(BASE_DIR, CFG["cache_dir"], "finance")
-PROGRESS_PATH = os.path.join(BASE_DIR, CFG["progress_dir"], "finance.json")
+POOL_CSV = os.path.join(ROOT, CFG["paths"]["pool"])
+OUT_CSV = os.path.join(ROOT, CFG["output"]["finance"])
+CACHE_DIR = os.path.join(ROOT, CFG["cache_dir"], "finance")
+PROGRESS_PATH = os.path.join(ROOT, CFG["progress_dir"], "finance.json")
 
 IND_COL_MAP = CFG["finance"]["ind_col_map"]
 IND_COLS = ["code", "end_date", "eps", "roe", "revenue_yoy", "profit_yoy", "gross_margin"]

@@ -1,0 +1,120 @@
+# 数据校验结果（可核对）
+# 生成时间戳略；数据根目录 E:\股票
+
+### 原始表 K线：kline.csv
+  行数: 63322
+  date 范围: 2018-01-02 ~ 2026-11-20
+  主键 ['code', 'date'] 重复行: 0
+  缺失率(%):
+code          0.0
+date          0.0
+open          0.0
+high          0.0
+low           0.0
+close         0.0
+vol           0.0
+amount        0.0
+raw_close     0.0
+adj_factor    0.0
+
+### 原始表 财务：finance.csv
+  行数: 1048
+  end_date 范围: 2018-03-31 ~ 2026-09-30
+  主键 ['code', 'end_date'] 重复行: 0
+  缺失率(%):
+code             0.00
+ann_date         0.19
+end_date         0.00
+roe              0.19
+revenue_yoy      0.38
+profit_yoy       0.38
+debt_ratio       0.19
+gross_margin    20.13
+eps              0.19
+
+### 原始表 人气：sentiment.csv
+  行数: 77554
+  trade_date 范围: 2015-09-02 ~ 2026-11-20
+  主键 ['code', 'trade_date'] 重复行: 0
+  缺失率(%):
+code             0.00
+trade_date       0.00
+turnover_rate    0.00
+amount_pct       0.00
+volume_ratio     0.04
+
+### 宽表（含标签）：wide.csv
+  行数: 58246
+  trade_date 范围: 2018-01-02 ~ 2025-12-31
+  主键 ['code', 'trade_date'] 重复行: 0
+  缺失率(%):
+code              0.00
+trade_date        0.00
+open              2.27
+high              2.27
+low               2.27
+close             2.27
+raw_close         2.27
+adj_factor        2.27
+vol               2.27
+amount            2.27
+turnover_rate     2.27
+amount_pct        2.27
+volume_ratio      2.27
+roe               4.65
+revenue_yoy       4.63
+profit_yoy        4.63
+debt_ratio        4.51
+gross_margin     23.59
+eps               4.68
+ann_date          4.51
+future_ret        2.52
+label             2.52
+  无未来函数违规（ann_date > trade_date）: 0
+  有效建模样本（label 非空）: 56776
+  标签分布(1涨/0震荡/-1跌):
+label
+-1.0    15279
+ 0.0    25736
+ 1.0    15761
+ NaN     1470
+
+### 模式库 patterns.json
+  模板数: 9（应为 9 = 3 类 x 3 簇）
+  片段数: 5929   分类分布: {'up': 2747, 'down': 2746, 'flat': 436}
+  标准化方式: z-score   每类簇数: 3
+
+### 特征表：features.csv
+  行数: 58246
+  trade_date 范围: 2018-01-02 ~ 2025-12-31
+  主键 ['code', 'trade_date'] 重复行: 0
+  缺失率(%):
+code               0.00
+trade_date         0.00
+label              2.52
+sim_up             3.05
+sim_down           3.05
+sim_flat           3.05
+open               2.27
+high               2.27
+low                2.27
+close              2.27
+raw_close          2.27
+adj_factor         2.27
+vol                2.27
+amount             2.27
+ret_1d             2.34
+ret_5d             2.61
+ret_20d            3.46
+volatility_20d     3.78
+turnover_rate      2.27
+amount_pct         2.27
+volume_ratio       2.27
+roe                4.65
+revenue_yoy        4.63
+profit_yoy         4.63
+debt_ratio         4.51
+gross_margin      23.59
+eps                4.68
+  特征列数: 24
+  有效样本（label 非空）: 56776

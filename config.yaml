@@ -1,21 +1,23 @@
 # 多源股票数据采集 · 第一阶段可复现配置
-# 所有相对路径均相对于本文件所在目录（e:\股票）解析。
+# 所有相对路径均相对于仓库根目录（e:\股票）解析（脚本通过 src/ 的上一级定位根目录）。
 # 命令行参数（--limit / --sleep 等）可临时覆盖此处默认值，仅用于测试。
 
 paths:
-  pool: stock_pool.csv        # 股票池（code 为 6 位字符串）
-  day_dir: day/day            # 本地通达信前复权日线目录（未复权 raw 价取自此对齐）
-  capital: StockID.xlsx       # 流通股本表（用于换手率）
+  pool: data/raw/stock_pool.csv        # 股票池（code 为 6 位字符串）
+  day_dir: data/raw/day                # 本地通达信前复权日线目录（未复权 raw 价取自此对齐）
+  capital: data/raw/StockID.xlsx       # 流通股本表（用于换手率）
 
-cache_dir: cache              # 接口响应缓存目录（按接口调用 key 落盘 .pkl）
-progress_dir: progress        # 断点续传进度文件目录
+cache_dir: data/progress/cache         # 接口响应缓存目录（按接口调用 key 落盘 .pkl）
+progress_dir: data/progress            # 断点续传进度文件目录
 
 output:
-  kline: kline.csv
-  finance: finance.csv
-  sentiment: sentiment.csv
-  wide: wide.csv
-  patterns: patterns.json
+  kline: data/raw/kline.csv            # 原始表（阶段一）
+  finance: data/raw/finance.csv        # 原始表（阶段一）
+  sentiment: data/raw/sentiment.csv    # 原始表（阶段一）
+  panel: data/processed/panel.csv      # 宽表（build_panel 产出，不含标签）
+  wide: data/processed/wide.csv        # 宽表（label_regions 加标签后）
+  patterns: data/processed/patterns.json
+  features: data/processed/features.csv  # 特征表（build_features 产出）
 
 # K线（任务2）：未复权日线来源新浪，复权因子 = 前复权 / 未复权
 kline:
@@ -66,5 +68,5 @@ stage3:
   optuna:
     n_trials: 50             # Optuna 搜索次数
     seed: 42
-  model_file: lgb_model.txt        # 训练后保存的 LightGBM 模型
-  report_file: model_report.json   # 评估报告（特征列/标签映射/指标/基线对比）
+  model_file: models/lgb_model.txt        # 训练后保存的 LightGBM 模型
+  report_file: models/model_report.json   # 评估报告（特征列/标签映射/指标/基线对比）

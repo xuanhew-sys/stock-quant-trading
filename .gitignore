@@ -1,13 +1,16 @@
 # 原始通达信日线（体积大 ~624MB，不入库，本地保留）
-day/
+data/raw/day/
 
 # Python 缓存
 __pycache__/
 *.py[cod]
 
 # 采集缓存与断点进度（运行时派生，不入库，可删除后重采）
-cache/
-progress/
+data/progress/
+
+# 可再生的中间产物（由 src/build_panel.py / src/build_features.py 生成）
+data/processed/panel.csv
+data/processed/features.csv
 
 # 截图与临时文件
 .screenshots/

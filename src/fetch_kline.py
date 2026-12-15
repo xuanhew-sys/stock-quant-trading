@@ -32,15 +32,15 @@ import akshare as ak
 import pandas as pd
 import yaml
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(BASE_DIR, "config.yaml"), encoding="utf-8") as _f:
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, "config.yaml"), encoding="utf-8") as _f:
     CFG = yaml.safe_load(_f)
 
-DAY_DIR = os.path.join(BASE_DIR, CFG["paths"]["day_dir"])
-POOL_CSV = os.path.join(BASE_DIR, CFG["paths"]["pool"])
-OUT_CSV = os.path.join(BASE_DIR, CFG["output"]["kline"])
-CACHE_DIR = os.path.join(BASE_DIR, CFG["cache_dir"], "kline")
-PROGRESS_PATH = os.path.join(BASE_DIR, CFG["progress_dir"], "adj_factor.json")
+DAY_DIR = os.path.join(ROOT, CFG["paths"]["day_dir"])
+POOL_CSV = os.path.join(ROOT, CFG["paths"]["pool"])
+OUT_CSV = os.path.join(ROOT, CFG["output"]["kline"])
+CACHE_DIR = os.path.join(ROOT, CFG["cache_dir"], "kline")
+PROGRESS_PATH = os.path.join(ROOT, CFG["progress_dir"], "adj_factor.json")
 START = CFG["kline"]["start"]
 END = CFG["kline"]["end"]
 

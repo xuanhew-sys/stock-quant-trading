@@ -7,10 +7,11 @@ import pandas as pd
 
 SEED = 42
 N_POOL = 30
-CONS = r"e:\股票\000300cons.xls"
-STOCKID = r"e:\股票\StockID.xlsx"
-OUT = r"e:\股票\stock_pool.csv"
-DAY_DIR = r"e:\股票\day\day"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONS = os.path.join(ROOT, "data", "raw", "000300cons.xls")
+STOCKID = os.path.join(ROOT, "data", "raw", "StockID.xlsx")
+OUT = os.path.join(ROOT, "data", "raw", "stock_pool.csv")
+DAY_DIR = os.path.join(ROOT, "data", "raw", "day")
 
 
 def _list_date(code):

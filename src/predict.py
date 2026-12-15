@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-第三阶段（2/2）：单股预测脚本。
+第三阶段（3/3）：单股预测脚本。
 
-对指定股票 + 截止日期，构造与训练一致的特征，加载模型输出三类概率，
+对指定股票 + 截止日期，读取 features.csv 中与训练一致的特征，加载模型输出三类概率，
 并给出主要依据；三类概率接近时提示「判断不稳定」。
 
 用法：
-  python predict.py --code 601088 [--date 2025-12-31]
+  python src/predict.py --code 601088 [--date 2025-12-31]
   --date 省略时取该股最后一个交易日；给定日期若非交易日，自动回退到该股
   trade_date <= 给定日期的最近一个交易日。
 """
@@ -19,18 +19,15 @@ import pandas as pd
 import yaml
 import lightgbm as lgb
 
-from train_model import build_features, load_patterns
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(BASE_DIR, "config.yaml"), encoding="utf-8") as _f:
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, "config.yaml"), encoding="utf-8") as _f:
     CFG = yaml.safe_load(_f)
 
-WIDE_CSV = os.path.join(BASE_DIR, CFG["output"]["wide"])
-PAT_JSON = os.path.join(BASE_DIR, CFG["output"]["patterns"])
-MODEL_FILE = os.path.join(BASE_DIR, CFG["stage3"]["model_file"])
-REPORT_FILE = os.path.join(BASE_DIR, CFG["stage3"]["report_file"])
+FEAT_CSV = os.path.join(ROOT, CFG["output"]["features"])
+MODEL_FILE = os.path.join(ROOT, CFG["stage3"]["model_file"])
+REPORT_FILE = os.path.join(ROOT, CFG["stage3"]["report_file"])
 
-# mapped 类别号 -> 中文（与 train_model.LABEL_MAP: -1->0, 0->1, 1->2 一致）
+# mapped 类别号 -> 中文（与 build_features.LABEL_MAP: -1->0, 0->1, 1->2 一致）
 CLASS_NAMES = {0: "跌", 1: "震荡", 2: "涨"}
 
 SIM_CN = {"sim_up": "上涨", "sim_down": "下跌", "sim_flat": "震荡"}
@@ -67,20 +64,17 @@ def main():
     ap.add_argument("--date", default=None, help="截止日期 YYYY-MM-DD，缺省取该股最后交易日")
     args = ap.parse_args()
 
-    wide = pd.read_csv(WIDE_CSV, dtype={"code": str})
-    wide["trade_date"] = pd.to_datetime(wide["trade_date"])
-    centers, template_categories = load_patterns(PAT_JSON)
+    df = pd.read_csv(FEAT_CSV, dtype={"code": str})
+    df["trade_date"] = pd.to_datetime(df["trade_date"])
 
     with open(REPORT_FILE, encoding="utf-8") as f:
         report = json.load(f)
     feat_cols = report["feature_cols"]
     ref = report.get("feature_reference", {})
 
-    wide, _ = build_features(wide, centers, template_categories)
-
-    sub = wide[wide["code"] == args.code].sort_values("trade_date")
+    sub = df[df["code"] == args.code].sort_values("trade_date")
     if sub.empty:
-        raise SystemExit(f"股票 {args.code} 不在股票池中（见 stock_pool.csv）")
+        raise SystemExit(f"股票 {args.code} 不在股票池中（见 data/raw/stock_pool.csv）")
 
     if args.date is None:
         target = sub.iloc[-1]

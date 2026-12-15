@@ -1,21 +1,19 @@
 # -*- coding: utf-8 -*-
 """
-第三阶段（1/2）：建模与评估。
+第三阶段（2/2）：LightGBM 训练、验证、基线与对照实验。
 
 流程：
-  - 读 wide.csv + patterns.json（9 模板）
-  - 构造特征：相似度特征（样本价格窗口 -> 9 模板欧氏距离，按类取最小值 -> 3 维）
-              + 价格原始/派生 + 人气 + 财务
+  - 读 data/processed/features.csv（build_features.py 产出）
   - 按时间先后切分（70/15/15，切分点按日期确定，不随机打乱）
   - 基线 = 全预测多数类（震荡）
   - LightGBM 三分类 + 类别权重（balanced -> sample_weight），Optuna 在验证集上最大化 macro-F1
   - 测试集评估（accuracy / macro-F1 / 混淆矩阵 / 分类报告），与基线对比
   - 对照实验：去掉 3 维相似度特征、相同超参重训，比较 macro-F1 变化（说明模式库是否提供信息）
   - 特征重要性：输出 top10（gain）并解释关键特征
-  - 保存模型 lgb_model.txt 与报告 model_report.json
+  - 保存模型 models/lgb_model.txt 与报告 models/model_report.json
 
 用法：
-  python train_model.py
+  python src/train_lgbm.py
 """
 import json
 import os
@@ -35,118 +33,19 @@ from sklearn.metrics import (
 )
 from sklearn.utils.class_weight import compute_class_weight
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(BASE_DIR, "config.yaml"), encoding="utf-8") as _f:
+from build_features import FEAT_COLS, FEATURE_DESC, LABEL_MAP, SIM_COLS
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, "config.yaml"), encoding="utf-8") as _f:
     CFG = yaml.safe_load(_f)
 
-WIDE_CSV = os.path.join(BASE_DIR, CFG["output"]["wide"])
-PAT_JSON = os.path.join(BASE_DIR, CFG["output"]["patterns"])
-MODEL_FILE = os.path.join(BASE_DIR, CFG["stage3"]["model_file"])
-REPORT_FILE = os.path.join(BASE_DIR, CFG["stage3"]["report_file"])
+FEAT_CSV = os.path.join(ROOT, CFG["output"]["features"])
+MODEL_FILE = os.path.join(ROOT, CFG["stage3"]["model_file"])
+REPORT_FILE = os.path.join(ROOT, CFG["stage3"]["report_file"])
 
 SPLIT = CFG["stage3"]["split"]
-SIM_WINDOW = CFG["stage3"]["sim_window"]
 N_TRIALS = CFG["stage3"]["optuna"]["n_trials"]
 SEED = CFG["stage3"]["optuna"]["seed"]
-
-# 原始标签 -1/0/1 -> LightGBM 类别号 0/1/2（须连续）：0=跌, 1=震荡, 2=涨
-LABEL_MAP = {-1: 0, 0: 1, 1: 2}
-
-RAW_PRICE_COLS = ["open", "high", "low", "close", "raw_close", "adj_factor", "vol", "amount"]
-DERIV_COLS = ["ret_1d", "ret_5d", "ret_20d", "volatility_20d"]
-SENT_COLS = ["turnover_rate", "amount_pct", "volume_ratio"]
-FIN_COLS = ["roe", "revenue_yoy", "profit_yoy", "debt_ratio", "gross_margin", "eps"]
-
-SIM_COLS = ["sim_up", "sim_down", "sim_flat"]  # 与上涨/下跌/震荡模板的按类最小距离
-
-# 特征中文解释（用于特征重要性与预测的主要依据）
-FEATURE_DESC = {
-    "sim_up": "与上涨模板最小距离（越小越像上涨形态）",
-    "sim_down": "与下跌模板最小距离（越小越像下跌形态）",
-    "sim_flat": "与震荡模板最小距离（越小越像震荡形态）",
-    "open": "开盘价", "high": "最高价", "low": "最低价", "close": "收盘价",
-    "raw_close": "未复权收盘价", "adj_factor": "复权因子",
-    "vol": "成交量", "amount": "成交额",
-    "ret_1d": "1日收益率", "ret_5d": "5日收益率", "ret_20d": "20日收益率",
-    "volatility_20d": "20日波动率",
-    "turnover_rate": "换手率", "amount_pct": "成交额分位", "volume_ratio": "量比",
-    "roe": "净资产收益率", "revenue_yoy": "营收同比", "profit_yoy": "净利同比",
-    "debt_ratio": "资产负债率", "gross_margin": "销售毛利率", "eps": "每股收益",
-}
-
-
-def load_patterns(path):
-    """返回 (centers, template_categories)：centers 形状 (9, 20)，categories 长度 9。"""
-    with open(path, encoding="utf-8") as f:
-        p = json.load(f)
-    templates = p["templates"]
-    centers = np.asarray([t["center"] for t in templates], dtype=float)
-    categories = [t["category"] for t in templates]
-    return centers, categories
-
-
-def build_sim_features(wide, centers, template_categories):
-    """3 维相似度特征：每样本价格窗口 -> 9 模板欧氏距离 -> 按类取最小值。
-
-    wide 需按 code, trade_date 升序且 index 为 0..n-1。
-    取截至当日 SIM_WINDOW 个有效收盘价（跳过停牌 NaN），线性插值到模板长度后
-    z-score 标准化，与各模板算欧氏距离，按类(涨/跌/震荡)取最小值。
-    窗口不足或为常量段时记 NaN。
-    """
-    seg_len = centers.shape[1]
-    cats = ["up", "down", "flat"]
-    cat_of_template = np.array([cats.index(c) for c in template_categories])
-    sim = np.full((len(wide), len(cats)), np.nan, dtype=float)
-
-    for code, g in wide.groupby("code", sort=False):
-        idx = g.index.to_numpy()
-        prices = g["close"].to_numpy()
-        for k, row_pos in enumerate(idx):
-            win = []
-            j = k
-            while j >= 0 and len(win) < SIM_WINDOW:
-                p = prices[j]
-                if not np.isnan(p):
-                    win.append(p)
-                j -= 1
-            if len(win) < SIM_WINDOW:
-                continue
-            w = np.asarray(win[::-1], dtype=float)
-            x = np.linspace(0, 1, len(w))
-            xq = np.linspace(0, 1, seg_len)
-            vec = np.interp(xq, x, w)
-            sd = vec.std()
-            if sd < 1e-12:
-                continue
-            vec = (vec - vec.mean()) / sd
-            dists = np.linalg.norm(centers - vec[None, :], axis=1)  # (9,)
-            for c in range(len(cats)):
-                sim[row_pos, c] = dists[cat_of_template == c].min()
-    return sim
-
-
-def add_price_derived(wide):
-    """派生价格特征（按股票分组，只用当日及之前信息，无未来函数）。"""
-    g = wide.groupby("code", sort=False)["close"]
-    wide["ret_1d"] = wide["close"] / g.shift(1) - 1
-    wide["ret_5d"] = wide["close"] / g.shift(5) - 1
-    wide["ret_20d"] = wide["close"] / g.shift(20) - 1
-    wide["volatility_20d"] = wide.groupby("code", sort=False)["close"].transform(
-        lambda s: s.pct_change().rolling(20).std()
-    )
-    return wide
-
-
-def build_features(wide, centers, template_categories):
-    """构造全部特征，返回 (df, feature_cols)。"""
-    wide = wide.sort_values(["code", "trade_date"]).reset_index(drop=True)
-    sim = build_sim_features(wide, centers, template_categories)
-    wide["sim_up"] = sim[:, 0]
-    wide["sim_down"] = sim[:, 1]
-    wide["sim_flat"] = sim[:, 2]
-    wide = add_price_derived(wide)
-    feat_cols = SIM_COLS + RAW_PRICE_COLS + DERIV_COLS + SENT_COLS + FIN_COLS
-    return wide, feat_cols
 
 
 def time_split(df, split=SPLIT):
@@ -201,21 +100,16 @@ def fit_and_eval(X_train, y_train, sw_train, X_val, y_val, X_test, y_test, param
 
 def main():
     warnings.filterwarnings("ignore")
-    wide = pd.read_csv(WIDE_CSV, dtype={"code": str})
-    wide["trade_date"] = pd.to_datetime(wide["trade_date"])
-    centers, template_categories = load_patterns(PAT_JSON)
+    df = pd.read_csv(FEAT_CSV, dtype={"code": str})
+    df["trade_date"] = pd.to_datetime(df["trade_date"])
+    df = df[df["label"].notna()].copy()
+    train, val, test = time_split(df)
 
-    wide, feat_cols = build_features(wide, centers, template_categories)
-
-    # 仅用 label 非空的有效样本
-    df_model = wide[wide["label"].notna()].copy()
-    train, val, test = time_split(df_model)
-
-    X_train = train[feat_cols]
+    X_train = train[FEAT_COLS]
     y_train = train["label"].map(LABEL_MAP).astype(int).to_numpy()
-    X_val = val[feat_cols]
+    X_val = val[FEAT_COLS]
     y_val = val["label"].map(LABEL_MAP).astype(int).to_numpy()
-    X_test = test[feat_cols]
+    X_test = test[FEAT_COLS]
     y_test = test["label"].map(LABEL_MAP).astype(int).to_numpy()
 
     # 类别权重（balanced）-> sample_weight
@@ -230,7 +124,7 @@ def main():
     base_f1 = f1_score(y_test, y_base, average="macro", zero_division=0)
 
     print("=== 数据切分 ===")
-    print(f"有效样本: {len(df_model)}  特征数: {len(feat_cols)}  模板数: {centers.shape[0]}")
+    print(f"有效样本: {len(df)}  特征数: {len(FEAT_COLS)}")
     print(f"训练: {len(train)}  验证: {len(val)}  测试: {len(test)}")
     print(f"切分日期边界: 训练<= {train['trade_date'].max().date()} / "
           f"验证 {val['trade_date'].min().date()}~{val['trade_date'].max().date()} / "
@@ -276,7 +170,7 @@ def main():
                                 target_names=["跌", "震荡", "涨"], zero_division=0))
 
     # 对照实验：去掉 3 维相似度，相同超参重训（控制变量，仅比较特征差异）
-    feat_cols_no_sim = [c for c in feat_cols if c not in SIM_COLS]
+    feat_cols_no_sim = [c for c in FEAT_COLS if c not in SIM_COLS]
     _, abl_metrics = fit_and_eval(
         train[feat_cols_no_sim], y_train, sw_train,
         val[feat_cols_no_sim], y_val,
@@ -289,7 +183,7 @@ def main():
 
     # 特征重要性（gain，前 10）
     imp = final_model.booster_.feature_importance(importance_type="gain")
-    imp_s = pd.Series(imp, index=feat_cols).sort_values(ascending=False)
+    imp_s = pd.Series(imp, index=FEAT_COLS).sort_values(ascending=False)
     top10 = imp_s.head(10)
     print("\n=== 特征重要性 top10（gain）===")
     for f, v in top10.items():
@@ -307,11 +201,9 @@ def main():
     with open(MODEL_FILE, "w", encoding="utf-8") as f:
         f.write(final_model.booster_.model_to_string())
     report = {
-        "feature_cols": feat_cols,
+        "feature_cols": FEAT_COLS,
         "sim_cols": SIM_COLS,
         "label_map": LABEL_MAP,
-        "n_templates": int(centers.shape[0]),
-        "template_categories": template_categories,
         "split": {
             "ratio": SPLIT,
             "train_end": str(train["trade_date"].max().date()),

@@ -1,24 +1,23 @@
 # -*- coding: utf-8 -*-
 """
-第二阶段（1/2）：构造「股票—交易日」宽表 wide.csv。
+第二阶段（1/3）：三源对齐，构造「股票—交易日」宽表 panel.csv（不含标签）。
 
 职责：
   - 统一裁剪到实验区间 [2018-01-01, 2025-12-31]（消除阶段一起点/终点差异）
   - 以 kline 全部 date 的并集为交易日历，构造 (code, trade_date) 完整框架
     （停牌日保留该交易日、特征记 NaN，符合「股票—交易日宽表」）
   - 财务按公告日 ann_date 前向对齐（asof backward），去掉未来函数
-  - 标签：未来 N 日收益（默认 5 交易日）三分类 —— 涨(>+3%)/震荡/跌(<-3%)
   - 剔除前复权价异常的负价样本（神华 601088）
 
-输出 wide.csv 字段（每行一个股票-交易日）：
+输出 data/processed/panel.csv 字段（每行一个股票-交易日）：
   code, trade_date, open, high, low, close, raw_close, adj_factor, vol, amount,
   turnover_rate, amount_pct, volume_ratio,
-  roe, revenue_yoy, profit_yoy, debt_ratio, gross_margin, eps, ann_date,
-  future_ret, label
+  roe, revenue_yoy, profit_yoy, debt_ratio, gross_margin, eps, ann_date
   主键 (code, trade_date)；ann_date 为该样本实际所用财报的公告日（用于自检无未来函数）。
+  标签（future_ret / label）由 label_regions.py 追加后生成 wide.csv。
 
 用法：
-  python build_wide.py
+  python src/build_panel.py
 """
 import os
 
@@ -26,20 +25,17 @@ import numpy as np
 import pandas as pd
 import yaml
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(BASE_DIR, "config.yaml"), encoding="utf-8") as _f:
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, "config.yaml"), encoding="utf-8") as _f:
     CFG = yaml.safe_load(_f)
 
-KL_CSV = os.path.join(BASE_DIR, CFG["output"]["kline"])
-FIN_CSV = os.path.join(BASE_DIR, CFG["output"]["finance"])
-SENT_CSV = os.path.join(BASE_DIR, CFG["output"]["sentiment"])
-WIDE_CSV = os.path.join(BASE_DIR, CFG["output"]["wide"])
+KL_CSV = os.path.join(ROOT, CFG["output"]["kline"])
+FIN_CSV = os.path.join(ROOT, CFG["output"]["finance"])
+SENT_CSV = os.path.join(ROOT, CFG["output"]["sentiment"])
+PANEL_CSV = os.path.join(ROOT, CFG["output"]["panel"])
 
 START = pd.Timestamp(CFG["stage2"]["start"])
 END = pd.Timestamp(CFG["stage2"]["end"])
-HORIZON = CFG["stage2"]["label"]["horizon"]
-UP = CFG["stage2"]["label"]["up"]
-DOWN = CFG["stage2"]["label"]["down"]
 
 FIN_COLS = ["roe", "revenue_yoy", "profit_yoy", "debt_ratio", "gross_margin", "eps"]
 
@@ -107,17 +103,12 @@ def main():
         parts.append(mg)
     wide = pd.concat(parts, ignore_index=True)
 
-    # ---- 6. 标签：未来 N 日收益三分类（仅在有交易的日期上计算，避免停牌错位）----
-    kl = kl.sort_values(["code", "date"])
-    kl["future_close"] = kl.groupby("code")["close"].shift(-HORIZON)
-    kl["future_ret"] = kl["future_close"] / kl["close"] - 1
-    kl["label"] = np.where(kl["future_ret"] > UP, 1,
-                           np.where(kl["future_ret"] < DOWN, -1, 0))
-    kl.loc[kl["future_close"].isna(), "label"] = np.nan  # 区间末 N 日无未来价，标签不可用
-
-    wide = wide.merge(kl[["code", "date", "future_ret", "label"]],
-                      left_on=["code", "trade_date"],
-                      right_on=["code", "date"], how="left").drop(columns="date")
+    # ---- 6. 自检（在转字符串前，用 datetime 比较无未来函数）----
+    nn = len(wide)
+    n_code = wide["code"].nunique()
+    dup = wide.duplicated(subset=["code", "trade_date"]).sum()
+    leak = int((wide["ann_date"] > wide["trade_date"]).sum())
+    missing = wide.isna().mean() * 100
 
     # ---- 7. 落盘（日期统一 YYYY-MM-DD，按主键排序）----
     wide["trade_date"] = wide["trade_date"].dt.strftime("%Y-%m-%d")
@@ -126,32 +117,20 @@ def main():
                 "raw_close", "adj_factor", "vol", "amount",
                 "turnover_rate", "amount_pct", "volume_ratio",
                 "roe", "revenue_yoy", "profit_yoy", "debt_ratio",
-                "gross_margin", "eps", "ann_date", "future_ret", "label"]
+                "gross_margin", "eps", "ann_date"]
     wide = wide.sort_values(["code", "trade_date"])[out_cols]
-    wide.to_csv(WIDE_CSV, index=False)
+    wide.to_csv(PANEL_CSV, index=False)
 
-    # ---- 8. 自检 ----
-    nn = len(wide)
-    n_code = wide["code"].nunique()
-    dup = wide.duplicated(subset=["code", "trade_date"]).sum()
-    n_valid = int(wide["label"].notna().sum())
-    # 无未来函数：实际所用财报公告日不得晚于交易日
-    leak = int((wide["ann_date"] > wide["trade_date"]).sum())
-    missing = wide.isna().mean() * 100
-
-    print("=== 宽表自检 ===")
+    print("=== 宽表（panel）自检 ===")
     print(f"总行数: {nn}")
     print(f"股票数: {n_code}")
     print(f"交易日范围: {wide['trade_date'].min()} ~ {wide['trade_date'].max()}")
     print(f"(code, trade_date) 重复行: {dup}")
     print(f"剔除负复权价样本: {neg_before}")
-    print(f"有效建模样本（label 非空）: {n_valid}")
     print(f"无未来函数违规（ann_date > trade_date）: {leak}")
     print("缺失率(%):")
     print(missing.round(2).to_string())
-    print("\n标签分布（label: 1涨 / 0震荡 / -1跌）:")
-    print(wide["label"].value_counts(dropna=False).sort_index().to_string())
-    print(f"\n输出：{WIDE_CSV}")
+    print(f"\n输出：{PANEL_CSV}")
 
 
 if __name__ == "__main__":

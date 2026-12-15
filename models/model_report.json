@@ -35,18 +35,6 @@
     "0": 1,
     "1": 2
   },
-  "n_templates": 9,
-  "template_categories": [
-    "up",
-    "up",
-    "up",
-    "down",
-    "down",
-    "down",
-    "flat",
-    "flat",
-    "flat"
-  ],
   "split": {
     "ratio": [
       0.7,
@@ -154,7 +142,7 @@
     "ret_5d": 2784.1299567222595
   },
   "feature_reference": {
-    "volatility_20d_median": 0.02752086385831746,
+    "volatility_20d_median": 0.0275208638583174,
     "ret_20d_median": 0.0,
     "turnover_rate_median": 0.6039242256992701,
     "amount_pct_median": 0.5

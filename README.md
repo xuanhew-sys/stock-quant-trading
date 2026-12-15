@@ -8,51 +8,77 @@
 
 - Python 3.12（实测 3.12.10）
 - 依赖安装：`pip install -r requirements.txt`
-- 说明：`fetch_adj_factor.py` 与 `build_sentiment.py` 依赖本地通达信前复权日线目录 `day/`（体积约 624MB，已 gitignore、不入库），复权因子与人气代理指标据此自算；换机器需先准备该目录。
+- 说明：`src/fetch_kline.py` 与 `src/fetch_sentiment.py` 依赖本地通达信前复权日线目录 `data/raw/day/`（体积约 624MB，已 gitignore、不入库），复权因子与人气代理指标据此自算；换机器需先准备该目录。
+
+## 目录结构（任务书附录 A）
+
+```
+├── src/                     采集 / 预处理 / 建模脚本
+│   ├── select_pool.py       股票池分层抽样
+│   ├── fetch_kline.py       K线 + 复权因子采集
+│   ├── fetch_finance.py     财务指标采集
+│   ├── fetch_sentiment.py   人气代理指标
+│   ├── build_panel.py       三源对齐生成宽表
+│   ├── label_regions.py     区间标注（未来5日三分类）
+│   ├── build_patterns.py    模式识别库（9 模板）
+│   ├── build_features.py    特征工程
+│   ├── train_lgbm.py        训练/验证/基线/对照实验
+│   ├── predict.py           单股预测
+│   ├── make_figures.py      生成 output/figures 图表
+│   └── make_checks.py       生成 output/checks 校验结果
+├── data/raw/                三张原始表 + 股票池 + 本地日线
+├── data/processed/          宽表 / patterns.json / 特征表
+├── data/progress/           采集缓存与断点进度（gitignore）
+├── models/                  lgb_model.txt + model_report.json
+├── output/figures/          模板对照图 / 混淆矩阵 / 特征重要性
+├── output/checks/           行数 / 缺失率 / 主键 / 无未来函数校验
+├── logs/                    采集与训练日志
+├── report/                  设计报告与答辩材料
+├── config.yaml / requirements.txt / README.md
+```
 
 ## 执行顺序
 
 ### 第一阶段 · 采集
 ```bash
-python select_pool.py        # 从沪深300成分股分层抽样 30 只 -> stock_pool.csv
-python fetch_adj_factor.py   # 日线行情 + 复权因子 -> kline.csv
-python fetch_finance.py      # 季报/年报财务指标 -> finance.csv
-python build_sentiment.py    # 人气代理指标（换手率/成交额分位/量比）-> sentiment.csv
+python src/select_pool.py        # 沪深300分层抽样 30 只 -> data/raw/stock_pool.csv
+python src/fetch_kline.py        # 日线行情 + 复权因子 -> data/raw/kline.csv
+python src/fetch_finance.py      # 季报/年报财务指标 -> data/raw/finance.csv
+python src/fetch_sentiment.py    # 人气代理指标 -> data/raw/sentiment.csv
 ```
 
 ### 第二阶段 · 预处理
 ```bash
-python build_wide.py         # 三源对齐、去未来函数、区间标注 -> wide.csv
-python build_patterns.py     # ZigZag 切段 + KMeans 聚类 -> patterns.json
+python src/build_panel.py        # 三源对齐、去未来函数 -> data/processed/panel.csv
+python src/label_regions.py      # 区间标注（未来5日三分类）-> data/processed/wide.csv
+python src/build_patterns.py     # ZigZag 切段 + 涨/跌/震荡各 KMeans -> data/processed/patterns.json
 ```
 
 ### 第三阶段 · 建模
 ```bash
-python train_model.py        # 特征构造 + 时间切分 + Optuna 调优 + 基线对比 -> lgb_model.txt / model_report.json
-python predict.py --code 601088 --date 2025-12-31   # 单股三类概率
+python src/build_features.py     # 特征工程 -> data/processed/features.csv
+python src/train_lgbm.py         # 训练 + Optuna + 基线/对照实验 -> models/lgb_model.txt + model_report.json
+python src/predict.py --code 601088 --date 2025-12-31   # 单股三类概率
+
+# 图表与校验（可选）
+python src/make_figures.py       # -> output/figures/*.png
+python src/make_checks.py        # -> output/checks/data_checks.txt
 ```
 
 ## 文件说明
 
-| 文件 | 用途 |
-|------|------|
+| 文件/目录 | 用途 |
+|-----------|------|
 | `config.yaml` | 全部参数（路径 / 缓存 / 输出 / 采集接口 / stage2 预处理 / stage3 建模） |
-| `select_pool.py` | 股票池分层抽样 |
-| `fetch_adj_factor.py` | K 线 + 复权因子采集（新浪 + 本地通达信） |
-| `fetch_finance.py` | 财务指标采集（东方财富） |
-| `build_sentiment.py` | 人气代理指标构建 |
-| `build_wide.py` | 三源对齐生成宽表 + 未来 5 日收益标签 |
-| `build_patterns.py` | ZigZag 切段 + 涨/跌/震荡三类各 KMeans 聚类，生成 9 模板模式识别库 |
-| `train_model.py` | 特征工程 + LightGBM 训练 + Optuna 调优 + 基线/评估 |
-| `predict.py` | 单股预测（输入代码 + 日期 → 三类概率） |
-| `kline.csv` / `finance.csv` / `sentiment.csv` | 三张原始表（阶段一） |
-| `wide.csv` | 宽表（阶段二，主键 code+trade_date） |
-| `patterns.json` | 模式识别库（阶段二，9 模板：涨/跌/震荡各 3） |
-| `lgb_model.txt` / `model_report.json` | 训练产物：模型文件 / 评估报告（阶段三） |
+| `src/` | 全部脚本（脚本名与附录 A 模板一一对应） |
+| `data/raw/` | 三张原始表 `kline.csv` / `finance.csv` / `sentiment.csv`、股票池、本地日线 `day/` |
+| `data/processed/` | `panel.csv`（对齐宽表）、`wide.csv`（含标签）、`patterns.json`（9 模板）、`features.csv`（特征表） |
+| `models/` | `lgb_model.txt`（模型）、`model_report.json`（评估报告 + 对照实验 + 特征重要性） |
+| `output/figures/` | 模板对照图、混淆矩阵、特征重要性 |
+| `output/checks/` | 行数 / 缺失率 / 主键 / 无未来函数校验结果 |
+| `logs/` / `report/` | 采集训练日志 / 设计报告与答辩材料 |
 | `项目书.md` / `任务书.docx` | 项目规范与课程设计任务书 |
 | `汇总差异.md` | 阶段一与实验规格的差异说明 |
-
-> 说明：任务书附录 A 目录模板为「参考、不强制」。本仓库采用扁平结构，脚本名与模板对应关系为 `fetch_kline.py→fetch_adj_factor.py`、`build_panel.py+label_regions.py→build_wide.py`、`build_features.py+train_lgbm.py→train_model.py`。
 
 ## 数据来源与合规
 

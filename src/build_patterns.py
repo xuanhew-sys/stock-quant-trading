@@ -30,12 +30,12 @@ import pandas as pd
 import yaml
 from sklearn.cluster import KMeans
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(BASE_DIR, "config.yaml"), encoding="utf-8") as _f:
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, "config.yaml"), encoding="utf-8") as _f:
     CFG = yaml.safe_load(_f)
 
-KL_CSV = os.path.join(BASE_DIR, CFG["output"]["kline"])
-OUT_JSON = os.path.join(BASE_DIR, CFG["output"]["patterns"])
+KL_CSV = os.path.join(ROOT, CFG["output"]["kline"])
+OUT_JSON = os.path.join(ROOT, CFG["output"]["patterns"])
 
 START = pd.Timestamp(CFG["stage2"]["start"])
 END = pd.Timestamp(CFG["stage2"]["end"])
