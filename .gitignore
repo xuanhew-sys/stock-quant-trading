@@ -1,0 +1,13 @@
+# 原始通达信日线（体积大 ~624MB，不入库，本地保留）
+day/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 截图与临时文件
+.screenshots/
+*.log
+
+# Office 临时锁文件
+~$*
