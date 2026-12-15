@@ -14,6 +14,8 @@ output:
   kline: kline.csv
   finance: finance.csv
   sentiment: sentiment.csv
+  wide: wide.csv
+  patterns: patterns.json
 
 # K线（任务2）：未复权日线来源新浪，复权因子 = 前复权 / 未复权
 kline:
@@ -38,3 +40,20 @@ finance:
 # 人气（任务4）：纯本地计算，无需缓存；仅抽离回看窗口
 sentiment:
   roll: 20                    # 成交额分位回看窗口（交易日）
+
+# 第二阶段 · 预处理：时间裁剪、去未来函数、宽表、标签、模式库（参数已于 2026-12-15 确认）
+stage2:
+  start: "2018-01-01"
+  end: "2025-12-31"
+  label:
+    horizon: 5                # 未来 N 个交易日
+    up: 0.03                  # 上涨阈值（> +3%）
+    down: -0.03               # 下跌阈值（< -3%），其余为震荡
+  zigzag:
+    threshold: 0.05           # 转折点确认阈值 5%
+  patterns:
+    k_min: 6                  # KMeans 簇数搜索下限
+    k_max: 10                 # KMeans 簇数搜索上限（用轮廓系数选）
+    segment_len: 20           # 价格片段插值到固定长度
+    metric: euclidean         # 相似度度量（第三阶段据此生成相似度特征）
+    random_state: 42
