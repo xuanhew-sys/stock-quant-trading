@@ -1,0 +1,40 @@
+# 多源股票数据采集 · 第一阶段可复现配置
+# 所有相对路径均相对于本文件所在目录（e:\股票）解析。
+# 命令行参数（--limit / --sleep 等）可临时覆盖此处默认值，仅用于测试。
+
+paths:
+  pool: stock_pool.csv        # 股票池（code 为 6 位字符串）
+  day_dir: day/day            # 本地通达信前复权日线目录（未复权 raw 价取自此对齐）
+  capital: StockID.xlsx       # 流通股本表（用于换手率）
+
+cache_dir: cache              # 接口响应缓存目录（按接口调用 key 落盘 .pkl）
+progress_dir: progress        # 断点续传进度文件目录
+
+output:
+  kline: kline.csv
+  finance: finance.csv
+  sentiment: sentiment.csv
+
+# K线（任务2）：未复权日线来源新浪，复权因子 = 前复权 / 未复权
+kline:
+  start: "20180101"
+  end: "20261231"             # 覆盖本地 day 最新交易日（约 2026-11-20）
+  sleep: 0.8                  # 每只股票间休眠秒，避免限频
+  source: sina
+
+# 财务（任务3）：指标取东财业绩报表，债务率+公告日取东财 F10 资产负债表
+finance:
+  start_year: 2018
+  end_year: 2025
+  extra_periods: ["20260331", "20260630", "20260930"]  # 最新已披露季报
+  sleep: 0.5                  # 接口间休眠秒，避免限频
+  ind_col_map:                # 业绩报表字段 -> 输出列
+    每股收益: eps
+    净资产收益率: roe
+    营业总收入-同比增长: revenue_yoy
+    净利润-同比增长: profit_yoy
+    销售毛利率: gross_margin
+
+# 人气（任务4）：纯本地计算，无需缓存；仅抽离回看窗口
+sentiment:
+  roll: 20                    # 成交额分位回看窗口（交易日）

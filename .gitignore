@@ -5,6 +5,10 @@ day/
 __pycache__/
 *.py[cod]
 
+# 采集缓存与断点进度（运行时派生，不入库，可删除后重采）
+cache/
+progress/
+
 # 截图与临时文件
 .screenshots/
 *.log

@@ -7,17 +7,31 @@
     amount_pct     成交额分位 = 当日成交额在过去 roll 个交易日的百分位（0~1）
     volume_ratio   量比 = 当日成交量 / 过去 5 个交易日的日均成交量
 
+工程规范：
+  - 纯本地计算，无需缓存；默认股票池读 config.yaml 的 paths.pool（stock_pool.csv）。
+  - 断点续传 progress/sentiment.json：记录已完成 code，重跑时跳过、输出续写（不重复）。
+  - 可复现：day 目录 / 股本表 / 回看窗口均读 config.yaml。
+
 用法：
-    python build_sentiment.py                       # 处理 day/day 下全部股票
-    python build_sentiment.py --codes-file codes.txt # 只处理指定代码（每行一个 6 位代码或带交易所前缀）
+    python build_sentiment.py                       # 处理股票池（stock_pool.csv）全部股票
+    python build_sentiment.py --codes-file codes.txt # 只处理指定代码
     python build_sentiment.py --limit 10             # 只处理前 10 只，快速测试
 """
-import os
 import argparse
+import json
+import os
 
 import pandas as pd
+import yaml
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(BASE_DIR, "config.yaml"), encoding="utf-8") as _f:
+    CFG = yaml.safe_load(_f)
+
+DAY_DIR = os.path.join(BASE_DIR, CFG["paths"]["day_dir"])
+CAPITAL_XLSX = os.path.join(BASE_DIR, CFG["paths"]["capital"])
+OUT_CSV = os.path.join(BASE_DIR, CFG["output"]["sentiment"])
+PROGRESS_PATH = os.path.join(BASE_DIR, CFG["progress_dir"], "sentiment.json")
 
 
 def read_capital(xlsx_path):
@@ -35,18 +49,19 @@ def read_codes(path):
     else:
         df = pd.read_csv(path, header=None, engine="python")
     cols = list(df.columns)
-    code_col = None
+    col = None
     for c in cols:  # 优先匹配成分股/证券/股票代码列
         s = str(c)
-        if any(k in s for k in ("成份券代码", "成分券代码", "证券代码", "股票代码", "Constituent", "Security Code", "Stock Code")):
-            code_col = c
+        if any(k in s for k in ("成份券代码", "成分券代码", "证券代码", "股票代码",
+                                "Constituent", "Security Code", "Stock Code")):
+            col = c
             break
-    if code_col is None:  # 次选含“代码”但不含“指数”
-        code_col = next(
-            (c for c in cols if ("代码" in str(c) or "Code" in str(c)) and "指数" not in str(c) and "Index" not in str(c)),
+    if col is None:  # 次选含“代码”但不含“指数”
+        col = next(
+            (c for c in cols if ("代码" in str(c) or "Code" in str(c))
+             and "指数" not in str(c) and "Index" not in str(c)),
             cols[0],
         )
-    col = code_col
     return (
         df[col].astype(str)
         .str.extract(r"(\d+)")[0]
@@ -55,6 +70,25 @@ def read_codes(path):
         .unique()
         .tolist()
     )
+
+
+def load_pool_codes():
+    """读 config 指定的股票池，返回 6 位代码列表。"""
+    pool = pd.read_csv(os.path.join(BASE_DIR, CFG["paths"]["pool"]), dtype={"code": str})
+    return pool["code"].str.zfill(6).tolist()
+
+
+def _load_progress():
+    if os.path.exists(PROGRESS_PATH):
+        with open(PROGRESS_PATH, encoding="utf-8") as f:
+            return json.load(f).get("done", [])
+    return []
+
+
+def _save_progress(done):
+    os.makedirs(os.path.dirname(PROGRESS_PATH), exist_ok=True)
+    with open(PROGRESS_PATH, "w", encoding="utf-8") as f:
+        json.dump({"done": sorted(set(done))}, f, ensure_ascii=False, indent=2)
 
 
 def process_one(code, capital, day_dir, roll):
@@ -86,11 +120,12 @@ def process_one(code, capital, day_dir, roll):
 
 def main():
     parser = argparse.ArgumentParser(description="计算换手率/成交额分位等人气代理指标")
-    parser.add_argument("--day-dir", default=os.path.join(BASE_DIR, "day", "day"))
-    parser.add_argument("--capital", default=os.path.join(BASE_DIR, "StockID.xlsx"))
-    parser.add_argument("--out", default=os.path.join(BASE_DIR, "sentiment.csv"))
+    parser.add_argument("--day-dir", default=DAY_DIR)
+    parser.add_argument("--capital", default=CAPITAL_XLSX)
+    parser.add_argument("--out", default=OUT_CSV)
     parser.add_argument("--codes-file", default=None, help="可选：只处理该文件中的股票代码")
-    parser.add_argument("--roll", type=int, default=20, help="成交额分位回看窗口（交易日）")
+    parser.add_argument("--roll", type=int, default=CFG["sentiment"]["roll"],
+                        help="成交额分位回看窗口（交易日）")
     parser.add_argument("--limit", type=int, default=0, help="可选：只处理前 N 只（测试用）")
     args = parser.parse_args()
 
@@ -99,19 +134,25 @@ def main():
     if args.codes_file:
         codes = read_codes(args.codes_file)
     else:
-        codes = sorted(
-            os.path.splitext(f)[0]
-            for f in os.listdir(args.day_dir)
-            if f.endswith(".csv")
-        )
+        codes = sorted(load_pool_codes())   # 按代码升序，输出确定性排序
     if args.limit > 0:
         codes = codes[: args.limit]
 
+    done = set(_load_progress())
+    if not os.path.exists(args.out):
+        # 输出文件缺失：进度不可信，视作全新开始（覆盖输出）
+        done = set()
+    todo = [c for c in codes if c not in done]
+    if not todo:
+        print(f"所有 {len(codes)} 只均已完成，无需重跑（断点续传命中）。")
+        return
+
+    print(f"共 {len(codes)} 只，已完成 {len(done)} 只，待处理 {len(todo)} 只")
+
     skipped = []
     written = 0
-    first = True
-    total = len(codes)
-    for i, code in enumerate(codes, 1):
+    first = len(done) == 0
+    for i, code in enumerate(todo, 1):
         fp = os.path.join(args.day_dir, code + ".csv")
         cap = capital.get(code)
         if not os.path.exists(fp):
@@ -125,10 +166,13 @@ def main():
         out.to_csv(args.out, mode="a" if not first else "w", header=first, index=False)
         first = False
         written += 1
+        done.add(code)
+        _save_progress(done)
         if i % 200 == 0:
-            print(f"已处理 {i}/{total}")
+            print(f"已处理 {i}/{len(todo)}")
 
-    print(f"完成：共处理 {written} 只，跳过 {len(skipped)} 只（无流通股本）。")
+    print(f"完成：本次处理 {written} 只，跳过 {len(skipped)} 只（无流通股本），"
+          f"累计完成 {len(done)} 只。")
     print(f"输出：{args.out}")
     if skipped and len(skipped) <= 20:
         print(f"跳过代码：{skipped}")
