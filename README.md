@@ -70,13 +70,16 @@ python src/make_checks.py        # -> output/checks/data_checks.txt
 | 文件/目录 | 用途 |
 |-----------|------|
 | `config.yaml` | 全部参数（路径 / 缓存 / 输出 / 采集接口 / stage2 预处理 / stage3 建模） |
+| `requirements.txt` | 依赖清单（akshare / pandas / numpy / scikit-learn / lightgbm / optuna / matplotlib / openpyxl / xlrd，实测 Python 3.12.10） |
+| `.gitignore` | 忽略规则：本地日线 `data/raw/day/`、缓存 `__pycache__/`、采集进度 `data/progress/`、可再生的中间产物（`panel.csv` / `features.csv`） |
 | `src/` | 全部脚本（脚本名与附录 A 模板一一对应） |
 | `data/raw/` | 三张原始表 `kline.csv` / `finance.csv` / `sentiment.csv`、股票池、本地日线 `day/` |
 | `data/processed/` | `panel.csv`（对齐宽表）、`wide.csv`（含标签）、`patterns.json`（9 模板）、`features.csv`（特征表） |
 | `models/` | `lgb_model.txt`（模型）、`model_report.json`（评估报告 + 对照实验 + 特征重要性） |
 | `output/figures/` | 模板对照图、混淆矩阵、特征重要性 |
 | `output/checks/` | 行数 / 缺失率 / 主键 / 无未来函数校验结果 |
-| `logs/` / `report/` | 采集训练日志 / 设计报告与答辩材料 |
+| `logs/` | 采集与训练日志（`train_lgbm.log` 为交付物，已入库） |
+| `report/` | `设计报告.docx`（数据口径、标签窗口重叠、对照实验负结果等说明） |
 | `项目书.md` | 项目规范（工作规范 / 协作机制 / 验收标准） |
 | `多源股票数据采集与简易量化交易系统课程设计任务书.docx` | 课程设计任务书（附录 A 目录模板 / 附录 C 模板匹配） |
 | `汇总差异.md` | 阶段一与实验规格的差异说明 |
