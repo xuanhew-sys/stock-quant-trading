@@ -40,6 +40,7 @@
 ## 执行顺序
 
 ### 第一阶段 · 采集
+
 ```bash
 python src/select_pool.py        # 沪深300分层抽样 30 只 -> data/raw/stock_pool.csv
 python src/fetch_kline.py        # 日线行情 + 复权因子 -> data/raw/kline.csv
@@ -48,6 +49,7 @@ python src/fetch_sentiment.py    # 人气代理指标 -> data/raw/sentiment.csv
 ```
 
 ### 第二阶段 · 预处理
+
 ```bash
 python src/build_panel.py        # 三源对齐、去未来函数 -> data/processed/panel.csv
 python src/label_regions.py      # 区间标注（未来5日三分类）-> data/processed/wide.csv
@@ -55,6 +57,7 @@ python src/build_patterns.py     # ZigZag 切段 + 涨/跌/震荡各 KMeans -> d
 ```
 
 ### 第三阶段 · 建模
+
 ```bash
 python src/build_features.py     # 特征工程 -> data/processed/features.csv
 python src/train_lgbm.py         # 训练 + Optuna + 基线/对照实验 -> models/lgb_model.txt + model_report.json
@@ -67,23 +70,19 @@ python src/make_checks.py        # -> output/checks/data_checks.txt
 
 ## 文件说明
 
-| 文件/目录 | 用途 |
-|-----------|------|
-| `config.yaml` | 全部参数（路径 / 缓存 / 输出 / 采集接口 / stage2 预处理 / stage3 建模） |
+| 文件/目录              | 用途                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `config.yaml`      | 全部参数（路径 / 缓存 / 输出 / 采集接口 / stage2 预处理 / stage3 建模）                                                                 |
 | `requirements.txt` | 依赖清单（akshare / pandas / numpy / scikit-learn / lightgbm / optuna / matplotlib / openpyxl / xlrd，实测 Python 3.12.10） |
-| `.gitignore` | 忽略规则：本地日线 `data/raw/day/`、缓存 `__pycache__/`、采集进度 `data/progress/`、可再生的中间产物（`panel.csv` / `features.csv`） |
-| `src/` | 全部脚本（脚本名与附录 A 模板一一对应） |
-| `data/raw/` | 三张原始表 `kline.csv` / `finance.csv` / `sentiment.csv`、股票池、本地日线 `day/` |
-| `data/processed/` | `panel.csv`（对齐宽表）、`wide.csv`（含标签）、`patterns.json`（9 模板）、`features.csv`（特征表） |
-| `models/` | `lgb_model.txt`（模型）、`model_report.json`（评估报告 + 对照实验 + 特征重要性） |
-| `output/figures/` | 模板对照图、混淆矩阵、特征重要性 |
-| `output/checks/` | 行数 / 缺失率 / 主键 / 无未来函数校验结果 |
-| `logs/` | 采集与训练日志（`train_lgbm.log` 为交付物，已入库） |
-| `report/` | `设计报告.docx`（数据口径、标签窗口重叠、对照实验负结果等说明） |
-| `项目书.md` | 项目规范（工作规范 / 协作机制 / 验收标准） |
-| `多源股票数据采集与简易量化交易系统课程设计任务书.docx` | 课程设计任务书（附录 A 目录模板 / 附录 C 模板匹配） |
-| `汇总差异.md` | 阶段一与实验规格的差异说明 |
-| `股票数据说明.docx` | 数据字段说明 |
+| `.gitignore`       | 忽略规则：本地日线 `data/raw/day/`、缓存 `__pycache__/`、采集进度 `data/progress/`、可再生的中间产物（`panel.csv` / `features.csv`）           |
+| `src/`             | 全部脚本（脚本名与附录 A 模板一一对应）                                                                                              |
+| `data/raw/`        | 三张原始表 `kline.csv` / `finance.csv` / `sentiment.csv`、股票池、本地日线 `day/`                                                |
+| `data/processed/`  | `panel.csv`（对齐宽表）、`wide.csv`（含标签）、`patterns.json`（9 模板）、`features.csv`（特征表）                                        |
+| `models/`          | `lgb_model.txt`（模型）、`model_report.json`（评估报告 + 对照实验 + 特征重要性）                                                       |
+| `output/figures/`  | 模板对照图、混淆矩阵、特征重要性                                                                                                   |
+| `output/checks/`   | 行数 / 缺失率 / 主键 / 无未来函数校验结果                                                                                          |
+| `logs/`            | 采集与训练日志（`train_lgbm.log` 为交付物，已入库）                                                                                 |
+| `report/`          | `设计报告.docx`（数据口径、标签窗口重叠、对照实验负结果等说明）                                                                                |
 
 ## 数据来源与合规
 
